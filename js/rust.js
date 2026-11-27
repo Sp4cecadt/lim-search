@@ -2,13 +2,21 @@
 // ("POLE SIZES.xlsx"). The spreadsheets are read on the phone and kept in IndexedDB; the private build can also ship
 // data/rust.json. The public build contains no section sizes or pole data.
 import * as store from './store.js';
-import { calc, MODES, MODE_ORDER, sizesFor, chartPct, fmtMM, fmtPct, isErr, cellValue } from './rust_calc.js';
+import { calcGroups, GROUPS, MODES, MODE_ORDER, sizesFor, chartPct, fmtMM, fmtPct, isErr, cellValue } from './rust_calc.js';
 import { readWorkbook } from './rust_xlsx.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const SKEY = 'lim.rust';
+const SKEY = 'lim.rust2', OLDKEY = 'lim.rust'; // v72: one box per section; v71 multi-box readings are dropped
 let CALC = null, POLES = null, loaded = false;
-let ST = (() => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } })();
+let ST = (() => {
+  try {
+    const cur = JSON.parse(localStorage.getItem(SKEY));
+    if (cur) return cur;
+    const old = JSON.parse(localStorage.getItem(OLDKEY)); localStorage.removeItem(OLDKEY);
+    return old ? { mode: old.mode, pick: old.pick, pole: old.pole, polesOpen: old.polesOpen } : {}; // keep sheet/section/size only
+  } catch (e) { return {}; }
+})();
+try { localStorage.removeItem(OLDKEY); } catch (e) {}
 ST.mode = MODES[ST.mode] ? ST.mode : 'notplated'; ST.inputs = ST.inputs || {}; ST.pick = ST.pick || {};
 const save = () => { try { localStorage.setItem(SKEY, JSON.stringify(ST)); } catch (e) {} };
 
@@ -39,46 +47,34 @@ async function addFiles(list) {
 const pick = () => { const p = ST.pick[ST.mode] || (ST.pick[ST.mode] = {}); return p; };
 const inputsOf = () => ST.inputs[ST.mode] || (ST.inputs[ST.mode] = {});
 
-// Diagram: H section (flanges left/right, web across) with the sheet's yellow boxes beside it.
+// Diagram: H section (flanges left/right, web across) with one yellow box per section beside it.
 function diagram(mode) {
-  const M = MODES[mode], inp = inputsOf();
-  const side = s => M.inputs.filter(i => i[1] === s);
-  const rows = M.inputs.filter(i => i[1] !== 'W').map(i => +i[0].replace(/^[A-Z]+/, ''));
-  const r0 = Math.min(...rows), r1 = Math.max(...rows), N = r1 - r0 + 1;
-  const box = ([cell, s, tag]) => {
-    const r = +cell.replace(/^[A-Z]+/, '') - r0 + 1;
-    const isPlate = tag === 1;
-    const lab = typeof tag === 'string' ? tag : '';
-    return `<label class="rbox${isPlate ? ' onplate' : ''}" style="grid-row:${s === 'W' ? 'auto' : r}">${lab ? `<span class="rtag">${lab}</span>` : ''}<input class="rin" data-cell="${cell}" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="${esc(inp[cell] ?? '')}" aria-label="${s === 'L' ? 'Left' : s === 'R' ? 'Right' : 'Web'} ${lab || ''} ${cell}"><span class="rcell">${cell}</span></label>`;
-  };
-  // plate shapes per sheet (dark), section (light)
+  const inp = inputsOf(), G = GROUPS[mode];
+  const box = ([key, s, cells]) => `<label class="rbox"><span class="rtag">${key}</span><input class="rin" data-key="${key}" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="${esc(inp[key] ?? '')}" aria-label="${key} ${s === 'W' ? 'web' : 'flange'} mm"></label>`;
+  const side = s => G.filter(g => g[1] === s).map(box).join('');
   const plates = {
     cchannel: '<path d="M2 52 H10 V92 H90 V52 H98 V100 H2 Z" class="pl"/>',
     flatbar: '<rect x="2" y="4" width="8" height="92" class="pl"/><rect x="90" y="4" width="8" height="92" class="pl"/>',
     replate: '<rect x="2" y="4" width="8" height="92" class="pl"/><rect x="90" y="4" width="8" height="92" class="pl"/>'
   }[mode] || '';
-  const webY = mode === 'cchannel' ? 38 : 46;
+  const webY = mode === 'cchannel' ? 38 : 46, fh = mode === 'cchannel' ? 90 : 100;
   const svg = `<svg class="rsvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${plates}
-    <rect x="12" y="0" width="12" height="${mode === 'cchannel' ? 90 : 100}" class="st"/><rect x="76" y="0" width="12" height="${mode === 'cchannel' ? 90 : 100}" class="st"/>
+    <rect x="12" y="0" width="12" height="${fh}" class="st"/><rect x="76" y="0" width="12" height="${fh}" class="st"/>
     <rect x="24" y="${webY}" width="52" height="8" class="st"/></svg>`;
-  return `<div class="rdiag">
-      <div class="rcol l" style="grid-template-rows:repeat(${N},minmax(10px,auto))">${side('L').map(box).join('')}</div>
-      <div class="rmid">${svg}</div>
-      <div class="rcol r" style="grid-template-rows:repeat(${N},minmax(10px,auto))">${side('R').map(box).join('')}</div>
-    </div>
-    <div class="rweb"><div class="rwebl muted small">Web ↑</div>${side('W').map(box).join('')}</div>`;
+  return `<div class="rdiag"><div class="rcol l">${side('L')}</div><div class="rmid">${svg}</div><div class="rcol r">${side('R')}</div></div>
+    <div class="rweb">${side('W')}<span class="rwebl muted small">web</span></div>`;
 }
 const errLine = v => isErr(v) ? `<div class="rerr">${esc(v.code)} ${esc(v.why || '')}</div>` : '';
 function results(mode) {
   const p = pick();
-  const r = calc(mode, CALC, p.type, p.size, inputsOf());
+  const r = calcGroups(mode, CALC, p.type, p.size, inputsOf());
   if (r.error) return { sec: '', out: `<div class="card"><p class="muted">${esc(r.error)}</p></div>` };
   const kv = [['Depth', r.sec.depth], ['Width', r.sec.width], ['Flange thickness', r.sec.flange], ['Web thickness', r.sec.web]];
   if (r.plateLabel) kv.push([r.plateLabel, r.plate]);
   if (r.extra) kv.push([r.extra.label, r.extra.value]);
   const sec = `<dl class="kv rkv">${kv.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
   const keys = r.kind === 'S' ? ['S5', 'S1', 'S2', 'S3', 'S4'] : ['P1', 'P2', 'P3'];
-  const names = { P1: 'P1 flange (left)', P2: 'P2 web', P3: 'P3 flange (right)', S1: 'S1 flange (left, lower)', S2: 'S2 web', S3: 'S3 flange (right, lower)', S4: 'S4 flange (right, upper)', S5: 'S5 flange (left, upper)' };
+  const names = { P1: 'P1 flange', P2: 'P2 web', P3: 'P3 flange', S1: 'S1 flange', S2: 'S2 web', S3: 'S3 flange', S4: 'S4 flange', S5: 'S5 flange' };
   const errs = new Map();
   for (const k of keys) for (const v of [r.mm[k], r.pct[k]]) if (isErr(v) && v.why) errs.set(v.why, v);
   const out = `<div class="card rres" aria-live="polite">
@@ -132,7 +128,7 @@ export async function renderRust(view, msg = '') {
     </div>
     <div id="rsec">${res.sec}</div>
   </div>
-  <div class="card rinputs"><div class="small muted">Actual corrosion (mm). Blank or a letter = can’t read it. 0 = no corrosion.</div>${diagram(ST.mode)}</div>
+  <div class="card rinputs"><div class="small muted">Actual corrosion (mm), one reading per section. Blank or a letter = can’t read it. 0 = no corrosion.</div>${diagram(ST.mode)}</div>
   <div id="rout">${res.out}</div>
   ${poleChart()}
   <details class="card"><summary>Spreadsheets on this phone</summary>
@@ -147,10 +143,16 @@ export async function renderRust(view, msg = '') {
   view.querySelectorAll('input.rin').forEach(el => {
     const mark = () => { const v = cellValue(el.value); el.classList.toggle('txt', typeof v === 'string'); };
     mark();
-    el.addEventListener('input', () => { const inp = inputsOf(); if (el.value === '') delete inp[el.dataset.cell]; else inp[el.dataset.cell] = el.value; save(); mark(); recompute(); });
+    el.addEventListener('input', () => { const inp = inputsOf(); if (el.value === '') delete inp[el.dataset.key]; else inp[el.dataset.key] = el.value; save(); mark(); recompute(); });
     el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const all = [...view.querySelectorAll('input.rin')]; const n = all[all.indexOf(el) + 1]; if (n) n.focus(); else el.blur(); } });
   });
-  view.querySelector('#rreset').addEventListener('click', () => { ST.inputs[ST.mode] = {}; save(); renderRust(view); });
+  view.querySelector('#rreset').addEventListener('click', e => {
+    e.preventDefault();
+    try { document.activeElement && document.activeElement.blur(); } catch (_) {}
+    // Reset = clear every measurement box on this sheet and go back to the first section and size
+    ST.inputs[ST.mode] = {}; ST.pick[ST.mode] = {}; save();
+    renderRust(view); window.scrollTo(0, 0);
+  });
   const ps = view.querySelector('#rpole'); if (ps) ps.addEventListener('change', e => { ST.pole = +e.target.value; ST.polesOpen = true; save(); renderRust(view); });
   const pd = view.querySelector('#rpoles'); if (pd) pd.addEventListener('toggle', () => { ST.polesOpen = pd.open; save(); });
   view.querySelector('#rdel').addEventListener('click', async () => {

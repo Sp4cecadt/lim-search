@@ -115,3 +115,19 @@ export function xround(x, d) { const s = x < 0 ? -1 : 1; return s * Number(Math.
 export const fmtMM = v => isErr(v) ? v.code : typeof v === 'number' ? xround(v, 1).toFixed(1) : String(v ?? '');
 export const fmtPct = v => isErr(v) ? v.code : typeof v === 'number' ? xround(v * 100, 0).toFixed(0) + '%' : String(v ?? '');
 export { isErr };
+
+// v72: ONE box per section. The single reading is copied into every spreadsheet cell that section's formula reads
+// (the same as typing that reading at every position on the sheet), then the sheet formulas above run unchanged.
+export const GROUPS = {
+  notplated: [['S5', 'L', ['L8', 'L12']], ['S1', 'L', ['L16', 'L20']], ['S4', 'R', ['X8', 'X12']], ['S3', 'R', ['X16', 'X20']], ['S2', 'W', ['P24', 'R24', 'T24']]],
+  cchannel: [['P1', 'L', ['H6', 'H9', 'H13', 'H17']], ['P3', 'R', ['T6', 'T9', 'T13', 'T18']], ['P2', 'W', ['L21', 'N21', 'P21']]],
+  flatbar: [['P1', 'L', ['H8', 'H13', 'H18']], ['P3', 'R', ['T8', 'T13', 'T18']], ['P2', 'W', ['L21', 'N21', 'P21']]],
+  replate: [['P1', 'L', ['H8', 'H12', 'H16']], ['P3', 'R', ['T8', 'T12', 'T16']], ['P2', 'W', ['L19', 'N19', 'P19']]],
+  above: [['P1', 'L', ['H6', 'H9', 'H13', 'H17']], ['P3', 'R', ['T6', 'T9', 'T13', 'T18']], ['P2', 'W', ['L21', 'N21', 'P21']]]
+};
+export function expand(mode, vals) {
+  const inp = {};
+  for (const [key, , cells] of GROUPS[mode]) if (vals[key] !== undefined && vals[key] !== null && vals[key] !== '') for (const c of cells) inp[c] = vals[key];
+  return inp;
+}
+export const calcGroups = (mode, data, type, size, vals) => calc(mode, data, type, size, expand(mode, vals));
