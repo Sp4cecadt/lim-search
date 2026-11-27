@@ -2,6 +2,7 @@ import * as store from './js/store.js';
 import { buildIndex, search, hasWord } from './js/search.js';
 import { initSwipe } from './js/swipe.js';
 import { parseNotesFile, notesForDefect as matchNotes } from './js/notes.js';
+import { renderRust } from './js/rust.js';
 
 const $ = s => document.querySelector(s);
 const view = $('#view');
@@ -1120,7 +1121,7 @@ function go(q) {
 }
 // history bookkeeping: each entry gets an index so a back swipe knows whether there is an in-app screen to go back to
 let NAVIDX = -1, LAST_SEARCH = '#/search';
-const tabOf = h => h.startsWith('#/browse') ? 'browse' : h.startsWith('#/cheat') ? 'cheat' : h.startsWith('#/manual') ? 'manual' : h.startsWith('#/docs') ? 'docs' : h.startsWith('#/search') || !h || h === '#' || h === '#/' ? 'search' : null;
+const tabOf = h => h.startsWith('#/browse') ? 'browse' : h.startsWith('#/cheat') ? 'cheat' : h.startsWith('#/manual') ? 'manual' : h.startsWith('#/docs') ? 'docs' : h.startsWith('#/rust') ? 'rust' : h.startsWith('#/search') || !h || h === '#' || h === '#/' ? 'search' : null;
 function trackHistory() {
   const st = history.state;
   if (st && typeof st.idx === 'number') NAVIDX = st.idx; else { NAVIDX++; history.replaceState({ ...(st || {}), idx: NAVIDX }, ''); }
@@ -1143,7 +1144,7 @@ function scopedFilter(raw) {
   const tab = curTab();
   const match = el => !q || el.textContent.toLowerCase().includes(q);
   // reset previous filtering
-  view.querySelectorAll('[data-qhide]').forEach(el => { el.style.display = ''; el.removeAttribute('data-qhide'); });
+  view.querySelectorAll('[data-qhide]').forEach(el => { el.style.display = ''; el.hidden = false; el.removeAttribute('data-qhide'); });
   view.querySelectorAll('details[data-qauto]').forEach(d => { d.open = false; d.removeAttribute('data-qauto'); });
   if (!q) return;
   const hide = el => { el.style.display = 'none'; el.setAttribute('data-qhide', '1'); };
@@ -1157,6 +1158,13 @@ function scopedFilter(raw) {
       if (!drilled.length) { if (!any && !match(d.querySelector('summary'))) hide(d); else if (any && !d.open) { d.open = true; d.setAttribute('data-qauto', '1'); } }
     }
     if (!drilled.length) [...view.children].forEach(el => { if (!el.matches('details.card') && !el.matches('.chips') && !el.matches('p.muted') && !match(el)) hide(el); });
+    return;
+  }
+  if (tab === 'rust') { // Rust tab: the search box filters the pole size list only, never the calculator
+    const sel = view.querySelector('#rpole'); if (!sel) return;
+    const opts = [...sel.options]; const hit = opts.filter(o => match(o));
+    opts.forEach(o => { if (!match(o)) { o.hidden = true; o.setAttribute('data-qhide', '1'); } });
+    if (hit.length && !hit.includes(sel.selectedOptions[0])) { sel.value = hit[0].value; sel.dispatchEvent(new Event('change')); }
     return;
   }
   // Cheat / Settings / other tabs: filter only what this tab shows
@@ -1175,7 +1183,7 @@ function route() {
   if (qEl && !isD && LAST_TAB !== null && LAST_TAB !== tab && tab !== 'search') { qEl.value = ''; const c = $('#qclear'); if (c) c.hidden = true; }
   if (!isD) LAST_TAB = tab;
   if (qEl) {
-    const ph = { docs: 'Search docs…', browse: 'Search browse…', cheat: 'Search this tab…', manual: 'Search settings…' }[tab] || 'Search defects, codes, rules…';
+    const ph = { docs: 'Search docs…', browse: 'Search browse…', cheat: 'Search this tab…', manual: 'Search settings…', rust: 'Search pole sizes…' }[tab] || 'Search defects, codes, rules…';
     qEl.placeholder = ph; qEl.setAttribute('aria-label', ph.replace('…', ''));
   }
   // Dismiss search keyboard when leaving Search/Docs so iOS doesn't leave the fixed tab bar raised.
@@ -1190,6 +1198,7 @@ function route() {
   if (tab === 'cheat') { renderCheat(); return scopedFilter(qEl && qEl.value); }
   if (tab === 'manual') { const p = renderManual(); Promise.resolve(p).then(() => scopedFilter(qEl && qEl.value)); return p; }
   if (tab === 'docs') return renderDocs();
+  if (tab === 'rust') return renderRust(view).then(() => scopedFilter(qEl && qEl.value));
   const qm = h.match(/[?&]q=([^&]*)/);
   renderSearch(qm ? decodeURIComponent(qm[1]) : ''); window.scrollTo(0, 0);
 }
