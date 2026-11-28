@@ -78,14 +78,16 @@ function results(mode) {
   if (r.plateLabel) kv.push([r.plateLabel, r.plate]);
   if (r.extra) kv.push([r.extra.label, r.extra.value]);
   const sec = `<dl class="kv rkv">${kv.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
-  const keys = r.kind === 'S' ? ['S5', 'S1', 'S2', 'S3', 'S4'] : ['P1', 'P2', 'P3'];
-  const names = { P1: 'P1 flange', P2: 'P2 web', P3: 'P3 flange', S1: 'S1 flange', S2: 'S2 web', S3: 'S3 flange', S4: 'S4 flange', S5: 'S5 flange' };
+  // Not plated: five joist points, labelled P1–P5 in the same style as plated rows. P4↔S4, P5↔S5 (all flanges except P2 web).
+  const rows = r.kind === 'S'
+    ? [['P1 flange', 'S1'], ['P2 web', 'S2'], ['P3 flange', 'S3'], ['P4 flange', 'S4'], ['P5 flange', 'S5']]
+    : [['P1 flange', 'P1'], ['P2 web', 'P2'], ['P3 flange', 'P3']];
   const errs = new Map();
-  for (const k of keys) for (const v of [r.mm[k], r.pct[k]]) if (isErr(v) && v.why) errs.set(v.why, v);
+  for (const [, k] of rows) for (const v of [r.mm[k], r.pct[k]]) if (isErr(v) && v.why) errs.set(v.why, v);
   const out = `<div class="card rres" aria-live="polite">
     <div class="rtot"><span>Total corrosion %</span><b class="${isErr(r.total) ? 'bad' : ''}">${fmtPct(r.total)}</b></div>
     <table class="rtab"><thead><tr><th></th><th>${r.kind === 'P' ? 'PAT entry (mm)' : 'mm'}</th><th>%</th></tr></thead><tbody>
-    ${keys.map(k => `<tr><td>${names[k]}</td><td class="n">${fmtMM(r.mm[k])}</td><td class="n">${fmtPct(r.pct[k])}</td></tr>`).join('')}
+    ${rows.map(([name, k]) => `<tr><td>${name}</td><td class="n">${fmtMM(r.mm[k])}</td><td class="n">${fmtPct(r.pct[k])}</td></tr>`).join('')}
     </tbody></table>
     ${[...errs.values()].map(errLine).join('')}
   </div>`;
