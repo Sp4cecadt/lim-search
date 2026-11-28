@@ -368,7 +368,7 @@ a.row.dc-focus{position:relative;overflow:visible}
 a.row.dc-focus::before{content:'';position:absolute;left:4px;top:12px;width:4px;height:1.2em;border-radius:2px;background:#22c55e;pointer-events:none}
 .dc-focus::before{pointer-events:none}
 
-/* ---------- Rust tab (stubby pole corrosion calculator) ---------- */
+/* ---------- Rust tab (Stobie pole corrosion calculator) ---------- */
 .rust{padding:12px}
 .rust h3{font-size:18px}
 .rust .btn{padding:6px 12px;font-size:14px;min-height:36px}

@@ -1,4 +1,4 @@
-// Rust tab: Shannon's stubby/stobie pole corrosion spreadsheet ("RUST CALCULATOR.xlsx") plus the pole size chart
+// Rust tab: Shannon's Stobie pole corrosion spreadsheet ("RUST CALCULATOR.xlsx") plus the pole size chart
 // ("POLE SIZES.xlsx"). The spreadsheets are read on the phone and kept in IndexedDB; the private build can also ship
 // data/rust.json. The public build contains no section sizes or pole data.
 import * as store from './store.js';
@@ -6,19 +6,25 @@ import { calcGroups, GROUPS, MODES, MODE_ORDER, sizesFor, chartPct, fmtMM, fmtPc
 import { readWorkbook } from './rust_xlsx.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const SKEY = 'lim.rust2', OLDKEY = 'lim.rust'; // v72: one box per section; v71 multi-box readings are dropped
+const SKEY = 'lim.rust3', OLDKEYS = ['lim.rust2', 'lim.rust']; // v73: S1–S5 on every sheet; earlier readings are dropped
 let CALC = null, POLES = null, loaded = false;
 let ST = (() => {
   try {
     const cur = JSON.parse(localStorage.getItem(SKEY));
     if (cur) return cur;
-    const old = JSON.parse(localStorage.getItem(OLDKEY)); localStorage.removeItem(OLDKEY);
-    return old ? { mode: old.mode, pick: old.pick, pole: old.pole, polesOpen: old.polesOpen } : {}; // keep sheet/section/size only
+    let keep = {};
+    for (const k of OLDKEYS) { // rust2 first, so a v72 install wins over a leftover v71 key
+      const old = JSON.parse(localStorage.getItem(k) || 'null');
+      try { localStorage.removeItem(k); } catch (e) {}
+      if (old && !keep.mode) keep = { mode: old.mode, pick: old.pick, pole: old.pole, polesOpen: old.polesOpen };
+    }
+    return keep; // keep sheet/section/size only; readings are dropped
   } catch (e) { return {}; }
 })();
-try { localStorage.removeItem(OLDKEY); } catch (e) {}
+try { for (const k of OLDKEYS) localStorage.removeItem(k); } catch (e) {}
 ST.mode = MODES[ST.mode] ? ST.mode : 'notplated'; ST.inputs = ST.inputs || {}; ST.pick = ST.pick || {};
 const save = () => { try { localStorage.setItem(SKEY, JSON.stringify(ST)); } catch (e) {} };
+try { if (!localStorage.getItem(SKEY)) save(); } catch (e) {}
 
 async function load() {
   if (loaded) return;
@@ -50,7 +56,7 @@ const inputsOf = () => ST.inputs[ST.mode] || (ST.inputs[ST.mode] = {});
 // Diagram: H section (flanges left/right, web across) with one yellow box per section beside it.
 function diagram(mode) {
   const inp = inputsOf(), G = GROUPS[mode];
-  const box = ([key, s, cells]) => `<label class="rbox"><span class="rtag">${key}</span><input class="rin" data-key="${key}" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="${esc(inp[key] ?? '')}" aria-label="${key} ${s === 'W' ? 'web' : 'flange'} mm"></label>`;
+  const box = ([key, s]) => `<label class="rbox"><span class="rtag">${key}</span><input class="rin" data-key="${key}" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="${esc(inp[key] ?? '')}" aria-label="${key} ${s === 'W' ? 'web' : 'flange'} mm"></label>`;
   const side = s => G.filter(g => g[1] === s).map(box).join('');
   const plates = {
     cchannel: '<path d="M2 52 H10 V92 H90 V52 H98 V100 H2 Z" class="pl"/>',
@@ -128,7 +134,7 @@ export async function renderRust(view, msg = '') {
     </div>
     <div id="rsec">${res.sec}</div>
   </div>
-  <div class="card rinputs"><div class="small muted">Actual corrosion (mm), one reading per section. Blank or a letter = can’t read it. 0 = no corrosion.</div>${diagram(ST.mode)}</div>
+  <div class="card rinputs"><div class="small muted">Actual corrosion (mm), one reading for each of S1–S5. Blank or a letter = can’t read it. 0 = no corrosion.</div>${diagram(ST.mode)}</div>
   <div id="rout">${res.out}</div>
   ${poleChart()}
   <details class="card"><summary>Spreadsheets on this phone</summary>

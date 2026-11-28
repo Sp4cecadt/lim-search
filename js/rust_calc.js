@@ -42,15 +42,15 @@ export const sizesFor = (data, type) => (data.lists[type] || []);
 // Input boxes for each sheet, in the spreadsheet's cells. side: L = left flange, R = right flange, W = web.
 // plate: true where the sheet draws that box against the plate.
 export const MODES = {
-  notplated: { title: 'Not plated', sheet: 'not plated', note: 'For a normal unplated pole: a help tool.',
+  notplated: { title: 'Not plated', sheet: 'not plated', note: 'For a normal unplated Stobie pole: a help tool. S1–S5 as in LIM §3.5, p.68.',
     inputs: [['L8', 'L', 'S5'], ['L12', 'L', 'S5'], ['L16', 'L', 'S1'], ['L20', 'L', 'S1'], ['X8', 'R', 'S4'], ['X12', 'R', 'S4'], ['X16', 'R', 'S3'], ['X20', 'R', 'S3'], ['P24', 'W', 'S2'], ['R24', 'W', 'S2'], ['T24', 'W', 'S2']] },
-  cchannel: { title: 'C channel plating', sheet: 'C channel plating', plateType: 'Channel',
+  cchannel: { title: 'C channel plating', sheet: 'C channel plating', plateType: 'Channel', note: 'S1, S2 and S3 are on the plating. S4 and S5 are the exposed flange (LIM §3.5, p.72–73).',
     inputs: [['H6', 'L'], ['H9', 'L'], ['H13', 'L', 1], ['H17', 'L', 1], ['T6', 'R'], ['T9', 'R'], ['T13', 'R', 1], ['T18', 'R', 1], ['L21', 'W', 1], ['N21', 'W', 1], ['P21', 'W', 1]] },
-  flatbar: { title: 'Flat bar plating', sheet: 'Flat bar plating', plateType: 'Flat Bar',
+  flatbar: { title: 'Flat bar plating', sheet: 'Flat bar plating', plateType: 'Flat Bar', note: 'S1, S3, S4 and S5 are on the repair plate. S2 is on the web, outside the original corrosion zone (LIM §3.5, p.73–75).',
     inputs: [['H8', 'L', 1], ['H13', 'L', 1], ['H18', 'L', 1], ['T8', 'R', 1], ['T13', 'R', 1], ['T18', 'R', 1], ['L21', 'W'], ['N21', 'W'], ['P21', 'W']] },
-  replate: { title: 'Re-plating', sheet: 'Re-plating', plateType: 'Replate',
+  replate: { title: 'Re-plating', sheet: 'Re-plating', plateType: 'Replate', note: 'S1, S3, S4 and S5 are on the repair plate. S2 is on the web plate, outside the original corrosion zone (LIM §3.5, p.76–77).',
     inputs: [['H8', 'L', 1], ['H12', 'L', 1], ['H16', 'L', 1], ['T8', 'R', 1], ['T12', 'R', 1], ['T16', 'R', 1], ['L19', 'W'], ['N19', 'W'], ['P19', 'W']] },
-  above: { title: 'Above / below the plate', sheet: 'above the plate', note: 'If the pole is plated, but corrosion is above or below the plate.',
+  above: { title: 'Above / below the plate', sheet: 'above the plate', note: 'If the pole is plated, but corrosion is above or below the plate. S1–S5 are the same five points as an unplated joist.',
     inputs: [['H6', 'L'], ['H9', 'L'], ['H13', 'L'], ['H17', 'L'], ['T6', 'R'], ['T9', 'R'], ['T13', 'R'], ['T18', 'R'], ['L21', 'W'], ['N21', 'W'], ['P21', 'W']] }
 };
 export const MODE_ORDER = ['notplated', 'cchannel', 'flatbar', 'replate', 'above'];
@@ -116,14 +116,16 @@ export const fmtMM = v => isErr(v) ? v.code : typeof v === 'number' ? xround(v, 
 export const fmtPct = v => isErr(v) ? v.code : typeof v === 'number' ? xround(v * 100, 0).toFixed(0) + '%' : String(v ?? '');
 export { isErr };
 
-// v72: ONE box per section. The single reading is copied into every spreadsheet cell that section's formula reads
-// (the same as typing that reading at every position on the sheet), then the sheet formulas above run unchanged.
+// v73: five S1–S5 boxes on every sheet, named as in LIM §3.5. Each reading is copied into the spreadsheet
+// cells for that point, then the sheet formulas above run unchanged.
+// Flat bar / re-plating have 3 yellow cells per flange; the middle cell (H13/T13 or H12/T12) has no distinct
+// LIM label, so it is left blank and Excel AVERAGE uses the upper (S5/S4) and lower (S1/S3) readings equally.
 export const GROUPS = {
   notplated: [['S5', 'L', ['L8', 'L12']], ['S1', 'L', ['L16', 'L20']], ['S4', 'R', ['X8', 'X12']], ['S3', 'R', ['X16', 'X20']], ['S2', 'W', ['P24', 'R24', 'T24']]],
-  cchannel: [['P1', 'L', ['H6', 'H9', 'H13', 'H17']], ['P3', 'R', ['T6', 'T9', 'T13', 'T18']], ['P2', 'W', ['L21', 'N21', 'P21']]],
-  flatbar: [['P1', 'L', ['H8', 'H13', 'H18']], ['P3', 'R', ['T8', 'T13', 'T18']], ['P2', 'W', ['L21', 'N21', 'P21']]],
-  replate: [['P1', 'L', ['H8', 'H12', 'H16']], ['P3', 'R', ['T8', 'T12', 'T16']], ['P2', 'W', ['L19', 'N19', 'P19']]],
-  above: [['P1', 'L', ['H6', 'H9', 'H13', 'H17']], ['P3', 'R', ['T6', 'T9', 'T13', 'T18']], ['P2', 'W', ['L21', 'N21', 'P21']]]
+  cchannel:  [['S5', 'L', ['H6', 'H9']], ['S1', 'L', ['H13', 'H17']], ['S4', 'R', ['T6', 'T9']], ['S3', 'R', ['T13', 'T18']], ['S2', 'W', ['L21', 'N21', 'P21']]],
+  flatbar:   [['S5', 'L', ['H8']], ['S1', 'L', ['H18']], ['S4', 'R', ['T8']], ['S3', 'R', ['T18']], ['S2', 'W', ['L21', 'N21', 'P21']]],
+  replate:   [['S5', 'L', ['H8']], ['S1', 'L', ['H16']], ['S4', 'R', ['T8']], ['S3', 'R', ['T16']], ['S2', 'W', ['L19', 'N19', 'P19']]],
+  above:     [['S5', 'L', ['H6', 'H9']], ['S1', 'L', ['H13', 'H17']], ['S4', 'R', ['T6', 'T9']], ['S3', 'R', ['T13', 'T18']], ['S2', 'W', ['L21', 'N21', 'P21']]]
 };
 export function expand(mode, vals) {
   const inp = {};
