@@ -86,7 +86,7 @@ function results(mode) {
   for (const [, k] of rows) for (const v of [r.mm[k], r.pct[k]]) if (isErr(v) && v.why) errs.set(v.why, v);
   const out = `<div class="card rres" aria-live="polite">
     <div class="rtot"><span>Total corrosion %</span><b class="${isErr(r.total) ? 'bad' : ''}">${fmtPct(r.total)}</b></div>
-    <table class="rtab"><thead><tr><th></th><th>${r.kind === 'P' ? 'PAT entry (mm)' : 'mm'}</th><th>%</th></tr></thead><tbody>
+    <table class="rtab"><colgroup><col class="c-name"><col class="c-mm"><col class="c-pct"></colgroup><thead><tr><th></th><th>${r.kind === 'P' ? 'PAT entry (mm)' : 'mm'}</th><th>%</th></tr></thead><tbody>
     ${rows.map(([name, k]) => `<tr><td>${name}</td><td class="n">${fmtMM(r.mm[k])}</td><td class="n">${fmtPct(r.pct[k])}</td></tr>`).join('')}
     </tbody></table>
     ${[...errs.values()].map(errLine).join('')}

@@ -422,6 +422,14 @@ a.row.dc-focus::before{content:'';position:absolute;left:4px;top:12px;width:4px;
 .rtab th:first-child{text-align:left}
 .rtab td{border-top:1px solid var(--line);padding:5px 4px}
 .rtab td.n{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+/* Total corrosion table: fixed columns + equal row heights on every sheet (3 or 5 rows). */
+.rres .rtab{table-layout:fixed;width:100%;border-collapse:separate;border-spacing:0}
+.rres .rtab col.c-name{width:36%}
+.rres .rtab col.c-mm{width:42%}
+.rres .rtab col.c-pct{width:22%}
+.rres .rtab th,.rres .rtab td{box-sizing:border-box;overflow:hidden;white-space:nowrap;vertical-align:middle}
+.rres .rtab th{height:24px;padding:0 6px;line-height:24px}
+.rres .rtab td{height:30px;padding:0 6px;line-height:30px;font-size:13px}
 .rchart th,.rchart td.n{text-align:center}
 .rchart td{padding:4px}
 .rchart .sep{border-left:1px solid var(--line)}
