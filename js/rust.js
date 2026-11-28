@@ -53,20 +53,19 @@ async function addFiles(list) {
 const pick = () => { const p = ST.pick[ST.mode] || (ST.pick[ST.mode] = {}); return p; };
 const inputsOf = () => ST.inputs[ST.mode] || (ST.inputs[ST.mode] = {});
 
-// Diagram: H section (flanges left/right, web across) with one yellow box per section beside it.
+// Diagram: H section (flanges left/right, web across) with one S1–S5 field beside it. Uniform scale, never stretched.
 function diagram(mode) {
   const inp = inputsOf(), G = GROUPS[mode];
-  const box = ([key, s]) => `<label class="rbox"><span class="rtag">${key}</span><input class="rin" data-key="${key}" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="${esc(inp[key] ?? '')}" aria-label="${key} ${s === 'W' ? 'web' : 'flange'} mm"></label>`;
+  const box = ([key, s]) => `<label class="rbox"><span class="rhit"><span class="rtag">${key}</span><input class="rin" data-key="${key}" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="${esc(inp[key] ?? '')}" aria-label="${key} ${s === 'W' ? 'web' : 'flange'} mm"></span></label>`;
   const side = s => G.filter(g => g[1] === s).map(box).join('');
   const plates = {
     cchannel: '<path d="M2 52 H10 V92 H90 V52 H98 V100 H2 Z" class="pl"/>',
-    flatbar: '<rect x="2" y="4" width="8" height="92" class="pl"/><rect x="90" y="4" width="8" height="92" class="pl"/>',
-    replate: '<rect x="2" y="4" width="8" height="92" class="pl"/><rect x="90" y="4" width="8" height="92" class="pl"/>'
+    flatbar: '<rect x="0" y="4" width="10" height="90" class="pl"/><rect x="90" y="4" width="10" height="90" class="pl"/>',
+    replate: '<rect x="0" y="4" width="10" height="90" class="pl"/><rect x="90" y="4" width="10" height="90" class="pl"/>'
   }[mode] || '';
-  const webY = mode === 'cchannel' ? 38 : 46, fh = mode === 'cchannel' ? 90 : 100;
-  const svg = `<svg class="rsvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${plates}
-    <rect x="12" y="0" width="12" height="${fh}" class="st"/><rect x="76" y="0" width="12" height="${fh}" class="st"/>
-    <rect x="24" y="${webY}" width="52" height="8" class="st"/></svg>`;
+  const svg = `<svg class="rsvg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${plates}
+    <rect x="12" y="4" width="12" height="90" class="st"/><rect x="76" y="4" width="12" height="90" class="st"/>
+    <rect x="24" y="42" width="52" height="8" class="st"/></svg>`;
   return `<div class="rdiag"><div class="rcol l">${side('L')}</div><div class="rmid">${svg}</div><div class="rcol r">${side('R')}</div></div>
     <div class="rweb">${side('W')}<span class="rwebl muted small">web</span></div>`;
 }
